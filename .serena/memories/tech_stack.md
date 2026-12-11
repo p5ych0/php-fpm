@@ -3,7 +3,7 @@
 - Base: official `php:8.5-zts-alpine` (ZTS required by `parallel`). Tag floats: patch version AND default Alpine release change. Check both when rebuilding.
 - Core exts via `docker-php-ext-install`: bcmath calendar intl exif gmp gettext mbstring pcntl pgsql pdo_pgsql pdo_mysql zip gd(freetype+jpeg) soap sockets. OPcache is compiled into PHP >= 8.5 — do NOT list it in ext-install (`make install-modules` fails: no modules/*).
 - PHP 8.5 adds built-in `uri` and `lexbor` exts (65 modules vs 63 on 8.4). Removed `ext/standard/php_smart_string.h` (why imagick `develop` breaks).
-- PECL: igbinary ds raphf mongodb swoole uv rdkafka unpinned (latest at build time); `parallel` PINNED — see below.
+- PECL: igbinary ds raphf mongodb uv rdkafka unpinned (latest at build time); `parallel` and `swoole` PINNED — see below.
 - ds is 2.x (Seq/Map/Set/Heap/Pair + Key interface; Vector/Deque/Stack/Queue/PriorityQueue/Hashable removed). Downstream apps don't use Ds directly; symfony/uid auto-switches to `Ds\Key`. Changelog: https://github.com/php-ds/ext-ds/blob/master/CHANGELOG.md
 - redis: built manually from `pecl download` with `--enable-redis-igbinary` (not `pecl install`).
 - imagick: from PECL (3.8.1+; the GitHub `develop` branch is stale since 2025-03 and does not compile on PHP 8.5).
@@ -16,6 +16,7 @@
 - amd64 only builds so far.
 
 ## Pins and why (do not unpin without re-testing)
+- `swoole-6.2.3` (pinned 2026-12-11): PECL swoole 6.3.1 aborts with `zend_mm_heap corrupted` at shutdown when a `parallel\Runtime` and a swoole coroutine run in one process, in either order, with parallel 1.2.13 or 1.2.16. Each one alone works. Under investigation; unpin only after `examples/test_parallel_swoole.php` and both-order smoke pass.
 - `parallel-1.2.13`: swoole's RINIT (`zm_activate_swoole` -> `swoole_set_task_tmpdir` -> `sw_tg_buffer()`) derefs a NULL thread-local buffer in any thread swoole didn't create, i.e. every `parallel\Runtime` thread. Upstream: https://github.com/swoole/swoole-src/issues/6262
   - parallel <=1.2.13 had a catch-all SIGSEGV handler that `zend_bailout()`ed past it; parallel >=1.2.14 (krakjoe/parallel#378) narrowed it, so `new Runtime()` kills the process.
   - The 1.2.13 recovery works ONLY if parallel loads before swoole. Holds today because `docker-php-ext-parallel.ini` sorts before `docker-php-ext-swoole.ini` in conf.d. Don't rename/reorder those ini files.
