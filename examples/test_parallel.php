@@ -149,16 +149,22 @@ try {
     
     $future->value();
     echo "✗ FAIL: Exception not caught\n\n";
-} catch (parallel\Future\Error\Foreign $e) {
-    echo "Caught exception from parallel thread: " . $e->getMessage() . "\n";
-    echo "✓ PASS: Exception handling working\n\n";
+} catch (Exception $e) {
+    // parallel rethrows the thread's own exception class in the caller
+    // (parallel\Future\Error\Foreign is only for classes the caller cannot load).
+    echo "Caught " . get_class($e) . " from parallel thread: " . $e->getMessage() . "\n";
+    echo $e->getMessage() === "Intentional error from parallel thread"
+        ? "✓ PASS: Exception handling working\n\n"
+        : "✗ FAIL: Unexpected exception\n\n";
 }
 
 // Test 5: Shared memory via channels
 echo "Test 5: Producer-Consumer Pattern with Multiple Workers\n";
 
-$workChannel = new parallel\Channel();
-$resultChannel = new parallel\Channel();
+// Buffered: with unbuffered channels the main thread blocks sending task 4 while every
+// worker blocks sending a result nobody reads yet (deadlock).
+$workChannel = new parallel\Channel(parallel\Channel::Infinite);
+$resultChannel = new parallel\Channel(parallel\Channel::Infinite);
 
 // Start 3 worker threads
 $workers = [];

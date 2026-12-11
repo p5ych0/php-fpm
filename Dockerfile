@@ -14,19 +14,19 @@ RUN apk add --no-cache --virtual .build-deps \
     libwebp-dev libavif-dev
 
 # Build and install PHP extensions (OPcache is compiled into PHP >= 8.5, not installed here)
-# Pin: parallel >=1.2.14 segfaults with swoole loaded (swoole RINIT derefs a null
-# thread buffer in parallel threads; <=1.2.13 recovered via its SIGSEGV handler,
-# only while parallel loads before swoole). https://github.com/swoole/swoole-src/issues/6262
-# Pin: swoole 6.3.1 (first 6.3 on PECL) aborts with "zend_mm_heap corrupted" at shutdown when a
-# parallel\Runtime and a swoole coroutine run in one process (parallel 1.2.13 and 1.2.16 alike).
-# Stay on 6.2.3 (last known-good) until a 6.3.x passes examples/test_parallel_swoole.php.
+# swoole is built with --enable-swoole-thread (Swoole\Thread; it also makes swoole's per-request
+# state thread_local, so swoole no longer frees the main thread's memory from an ext-parallel thread,
+# swoole/swoole-src#6262) and --enable-swoole-pgsql (coroutine hook for pdo_pgsql).
+# ext-parallel stays installed for scripts that run without swoole. Use swoole's own concurrency
+# (task workers / Octane::concurrently, Swoole\Thread, coroutines) in swoole apps.
 RUN docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp --with-avif \
     && docker-php-ext-configure pgsql -with-pgsql=/usr/include/ \
     && docker-php-ext-install \
     bcmath calendar intl exif gmp gettext \
     mbstring pcntl pgsql pdo_pgsql pdo_mysql zip \
     gd soap sockets \
-    && pecl install -o -f imagick igbinary ds raphf mongodb swoole-6.2.3 uv parallel-1.2.13 rdkafka \
+    && pecl install -o -f imagick igbinary ds raphf mongodb uv parallel rdkafka \
+    && pecl install -o -f -D 'enable-swoole-thread="yes" enable-swoole-pgsql="yes"' swoole \
     && cd /tmp \
     && pecl download redis \
     && tar xzf redis-*.tgz \

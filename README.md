@@ -45,10 +45,10 @@ Contains the following extensions:
 * sockets
 * SPL
 * standard
-* swoole
+* swoole (built with `--enable-swoole-thread` for `Swoole\Thread` and `--enable-swoole-pgsql` for coroutine pdo_pgsql)
 * tokenizer
 * uv
-* parallel
+* parallel (for scripts that run without Swoole; Swoole apps use Swoole's own concurrency)
 * xml
 * xmlreader
 * xmlwriter
@@ -122,7 +122,7 @@ curl -fsS --max-time 5 http://127.0.0.1:${OCTANE_PORT:-8000}/health
 
 Feel free to extend the JSON payload with domain-specific checks (cache stores, downstream APIs, etc.)—the `curl` command only cares that the endpoint responds successfully.
 
-## Laravel validation workflow (Octane + Parallel + Reverb)
+## Laravel validation workflow (Octane + Reverb)
 
 The `docker-compose.yml` in this repo spins up Redis, Octane, a queue worker, and Reverb against a mounted `./laravel-app` directory. The quickest way to rebuild and validate the stack is:
 
@@ -151,7 +151,8 @@ chown -R $(id -u):$(id -g) laravel-app
 Once the containers are healthy, hit the helper routes exposed by the example app:
 
 ```bash
-curl -s http://127.0.0.1:8000/parallel-test
+curl -s http://127.0.0.1:8000/tasks-test
+curl -s http://127.0.0.1:8000/thread-test
 curl -s http://127.0.0.1:8000/redis-ping
 curl -s http://127.0.0.1:8000/queue-dispatch
 curl -s http://127.0.0.1:8000/health
