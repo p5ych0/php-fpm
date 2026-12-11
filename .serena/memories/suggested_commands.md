@@ -9,7 +9,7 @@ Check upstream base version without pulling:
 
 Extension checks (entrypoint needs PUID/PGID/USER_NAME/GROUP_NAME — Dockerfile ENV provides defaults 82/www-data):
 - `docker run --rm <img> php -m`
-- `docker run --rm -v "$PWD/examples":/e <img> php /e/test_extensions.php` (also test_parallel.php, test_swoole.php)
+- `docker run --rm -v "$PWD/examples":/e <img> php /e/test_extensions.php` (also test_parallel.php, test_swoole.php, test_swoole_concurrency.php)
 
 Laravel integration stack: see `test-plan.md` / README "Laravel validation workflow". Run composer/artisan WITHOUT `--entrypoint ""` (entrypoint sets up log symlinks/perms).
 
