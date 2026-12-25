@@ -183,10 +183,15 @@ try {
 // Test 8: Swoole coroutine
 echo "8. Testing Swoole coroutine...\n";
 try {
-    $result = Swoole\Coroutine::create(function() {
-        return "Coroutine executed";
+    $executed = false;
+    Swoole\Coroutine\run(function() use (&$executed) {
+        Swoole\Coroutine::sleep(0.001);
+        $executed = true;
     });
-    
+    if (!$executed) {
+        throw new Exception("coroutine did not run");
+    }
+
     echo "   Coroutine support: ✓\n";
     echo "   Swoole version: " . swoole_version() . "\n";
     echo "   ✓ PASS\n\n";

@@ -24,7 +24,14 @@ $args = class_exists(Thread::class) ? Thread::getArguments() : null;
 if (is_array($args) && ($args[0] ?? null) === '__thread__') {
     [, $mode] = $args;
     if ($mode === 'cpu') {
-        [, , $i, $map] = $args;
+        [, , $i, $map, $arrived, $total] = $args;
+        // Rendezvous: wait until every thread is alive. Threads that ran one after another would time out.
+        $arrived->add(1);
+        $deadline = microtime(true) + 10;
+        while ($arrived->get() < $total && microtime(true) < $deadline) {
+            usleep(1000);
+        }
+        $map["met$i"] = $arrived->get() >= $total;
         $map[$i] = fib(27 + $i % 2);
     } elseif ($mode === 'consumer') {
         [, , $queue, $map] = $args;
@@ -119,32 +126,32 @@ if (!class_exists(Thread::class)) {
     result('Swoole\\Thread CPU work', false, 'Swoole\\Thread missing: swoole built without --enable-swoole-thread');
     result('Swoole\\Thread\\Queue', false, 'Swoole\\Thread missing');
 } else {
+    // The pass condition is the rendezvous in the thread body, not a speedup: on a loaded machine
+    // thread start-up can cost more than this small amount of work.
     $expected = [];
-    $t = microtime(true);
     for ($i = 0; $i < 4; $i++) {
         $expected[$i] = fib(27 + $i % 2);
     }
-    $seqMs = (microtime(true) - $t) * 1000;
 
+    $arrived = new Thread\Atomic(0);
     $map = new Thread\Map();
     $t = microtime(true);
     $threads = [];
     for ($i = 0; $i < 4; $i++) {
-        $threads[] = new Thread(__FILE__, '__thread__', 'cpu', $i, $map);
+        $threads[] = new Thread(__FILE__, '__thread__', 'cpu', $i, $map, $arrived, 4);
     }
     foreach ($threads as $th) {
         $th->join();
     }
     $thrMs = (microtime(true) - $t) * 1000;
     $got = [];
+    $met = 0;
     for ($i = 0; $i < 4; $i++) {
         $got[$i] = $map[$i] ?? null;
+        $met += ($map["met$i"] ?? false) ? 1 : 0;
     }
-    $cores = (int) (shell_exec('nproc') ?: 1);
-    // On 2+ cores the threads must overlap; on 1 core only correctness counts.
-    $overlap = $cores < 2 || $thrMs < $seqMs * 0.8;
-    result('Swoole\\Thread CPU work', $got === $expected && $overlap,
-        sprintf('4 threads %.0f ms vs sequential %.0f ms (%d cores)', $thrMs, $seqMs, $cores));
+    result('Swoole\\Thread CPU work', $got === $expected && $met === 4,
+        sprintf('%d of 4 threads alive at the same time, results %s, %.0f ms', $met, $got === $expected ? 'correct' : 'WRONG', $thrMs));
 
     // 4. Thread\Queue: one consumer thread sums squares sent by the main thread.
     $queue = new Thread\Queue();
