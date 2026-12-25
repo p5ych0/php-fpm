@@ -63,7 +63,10 @@ ENV NODE_PATH=/usr/local/lib/node_modules:/usr/local/lib/node_modules/chokidar-c
 # imagemagick-* subpackages that imagick loads at runtime (no recompile). libheif decodes HEIC
 # (libde265) and AVIF (dav1d); libheif-aom adds AVIF encoding. No libheif-x265: HEIC is read-only.
 # ffmpeg/ffprobe: video uploads (probe, thumbnails, transcode)
-RUN apk --update add --no-cache \
+# apk upgrade: the base image can lag behind Alpine's security fixes (e.g. busybox), and apk add
+# does not touch packages that are already installed.
+RUN apk upgrade --no-cache \
+    && apk --update add --no-cache \
     bash bash-completion curl diffutils git grep gmp sed openssl \
     gettext ghostscript imagemagick mc wget net-tools procps sudo supervisor \
     postgresql-libs libjpeg-turbo libpng libzip icu-libs freetype tar libuv \
