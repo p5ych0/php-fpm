@@ -143,16 +143,16 @@ Swoole\Coroutine\run(function() {
     for ($i = 0; $i < 3; $i++) {
         go(function() use ($i, &$contexts) {
             $ctx = Swoole\Coroutine::getContext();
-            $ctx->id = $i;
-            $ctx->data = "Data for coroutine $i";
+            $ctx['id'] = $i;
+            $ctx['data'] = "Data for coroutine $i";
             
             Swoole\Coroutine::sleep(0.01);
             
             // Retrieve context
             $myCtx = Swoole\Coroutine::getContext();
             $contexts[] = [
-                'id' => $myCtx->id,
-                'data' => $myCtx->data,
+                'id' => $myCtx['id'],
+                'data' => $myCtx['data'],
                 'cid' => Swoole\Coroutine::getCid()
             ];
         });
@@ -193,26 +193,29 @@ echo "✓ PASS: Defer execution working (LIFO order)\n\n";
 // Test 7: Barrier for parallel tasks
 echo "Test 7: Barrier Pattern\n";
 
-Swoole\Coroutine\run(function() {
-    $barrier = new Swoole\Coroutine\Barrier(3);
-    $results = [];
-    
+$finished = 0;
+$atRelease = null;
+Swoole\Coroutine\run(function() use (&$finished, &$atRelease) {
+    // Barrier::wait() blocks until every coroutine that captured $barrier has ended.
+    $barrier = Swoole\Coroutine\Barrier::make();
+
     for ($i = 0; $i < 3; $i++) {
-        go(function() use ($barrier, $i, &$results) {
+        go(function() use ($barrier, $i, &$finished) {
             $wait = rand(10, 50);
             Swoole\Coroutine::sleep($wait / 1000);
-            $results[] = "Worker $i finished (waited {$wait}ms)";
-            $barrier->wait();
+            $finished++;
+            echo "  Worker $i finished (waited {$wait}ms)\n";
         });
     }
-    
-    Swoole\Coroutine::sleep(0.1);
-    
-    foreach ($results as $r) {
-        echo "  $r\n";
-    }
+
+    Swoole\Coroutine\Barrier::wait($barrier);
+    $atRelease = $finished;
 });
 
+if ($atRelease !== 3) {
+    echo "✗ FAIL: Barrier released after " . var_export($atRelease, true) . " of 3 workers\n";
+    exit(1);
+}
 echo "✓ PASS: Barrier synchronization working\n\n";
 
 // Test 8: Simple HTTP server test (start and stop)

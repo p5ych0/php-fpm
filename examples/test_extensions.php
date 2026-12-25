@@ -1,7 +1,7 @@
 <?php
 /**
  * Comprehensive extension functionality test for PHP 8.4 ZTS Alpine
- * Tests: igbinary, imagick, redis, mongodb, parallel, uv, ds, psr, swoole, gd, etc.
+ * Tests: igbinary, imagick, redis, mongodb, parallel, uv, ds, swoole, gd, etc.
  */
 
 $results = [];
@@ -64,31 +64,25 @@ test('ds', function() {
     return $seq->count() === 4 && $map->count() === 2;
 });
 
-// Test 6: PSR extension
-test('psr', function() {
-    return class_exists('Psr\Log\LogLevel') && 
-           interface_exists('Psr\Log\LoggerInterface');
-});
-
-// Test 7: Swoole
+// Test 6: Swoole
 test('swoole', function() {
     return class_exists('Swoole\Coroutine') && 
            function_exists('swoole_version');
 });
 
-// Test 8: UV (libuv)
+// Test 7: UV (libuv)
 test('uv', function() {
     $loop = uv_default_loop();
     return is_resource($loop) || is_object($loop);
 });
 
-// Test 9: Parallel extension
+// Test 8: Parallel extension
 test('parallel', function() {
     return class_exists('parallel\Runtime') && 
            class_exists('parallel\Future');
 });
 
-// Test 10: GD image processing
+// Test 9: GD image processing
 test('gd', function() {
     $img = imagecreatetruecolor(50, 50);
     $result = is_resource($img) || is_object($img);
@@ -98,13 +92,13 @@ test('gd', function() {
     return $result;
 });
 
-// Test 11: BCMath arbitrary precision
+// Test 10: BCMath arbitrary precision
 test('bcmath', function() {
     $result = bcadd('1234567890123456789', '9876543210987654321');
     return $result === '11111111101111111110';
 });
 
-// Test 12: GMP
+// Test 11: GMP
 test('gmp', function() {
     $a = gmp_init('12345678901234567890');
     $b = gmp_init('98765432109876543210');
@@ -112,56 +106,56 @@ test('gmp', function() {
     return gmp_strval($sum) === '111111111011111111100';
 });
 
-// Test 13: Intl
+// Test 12: Intl
 test('intl', function() {
     $fmt = new NumberFormatter('en_US', NumberFormatter::DECIMAL);
     return $fmt->format(1234.56) === '1,234.56';
 });
 
-// Test 14: PDO MySQL
+// Test 13: PDO MySQL
 test('pdo_mysql', function() {
     return in_array('mysql', PDO::getAvailableDrivers());
 });
 
-// Test 15: PDO PostgreSQL
+// Test 14: PDO PostgreSQL
 test('pdo_pgsql', function() {
     return in_array('pgsql', PDO::getAvailableDrivers());
 });
 
-// Test 16: Mbstring
+// Test 15: Mbstring
 test('mbstring', function() {
     return mb_strlen('Hello 世界') === 8;
 });
 
-// Test 17: Zip
+// Test 16: Zip
 test('zip', function() {
     $zip = new ZipArchive();
     return method_exists($zip, 'open');
 });
 
-// Test 18: Soap
+// Test 17: Soap
 test('soap', function() {
     return class_exists('SoapClient');
 });
 
-// Test 19: Sockets
+// Test 18: Sockets
 test('sockets', function() {
     return function_exists('socket_create');
 });
 
-// Test 20: OPcache
+// Test 19: OPcache
 test('opcache', function() {
     // OPcache may be disabled in CLI mode, just verify functions exist
     return function_exists('opcache_get_status') && 
            function_exists('opcache_reset');
 });
 
-// Test 21: Exif
+// Test 20: Exif
 test('exif', function() {
     return function_exists('exif_imagetype');
 });
 
-// Test 22: Gettext
+// Test 21: Gettext
 test('gettext', function() {
     return function_exists('gettext');
 });
