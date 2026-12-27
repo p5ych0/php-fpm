@@ -11,14 +11,17 @@ RUN apk add --no-cache --virtual .build-deps \
     perl-dev unzip zip g++ autoconf automake libzip-dev icu-dev \
     gmp-dev libpng-dev imagemagick-dev postgresql-dev oniguruma-dev \
     freetype-dev libjpeg-turbo-dev libxml2-dev libuv-dev librdkafka-dev \
-    libwebp-dev libavif-dev
+    libwebp-dev libavif-dev patch
 
 # Build and install PHP extensions (OPcache is compiled into PHP >= 8.5, not installed here)
 # swoole is built with --enable-swoole-thread (Swoole\Thread; it also makes swoole's per-request
 # state thread_local, so swoole no longer frees the main thread's memory from an ext-parallel thread,
 # swoole/swoole-src#6262) and --enable-swoole-pgsql (coroutine hook for pdo_pgsql).
+# swoole is patched: its putenv() (thread build only) frees strings that the environment still uses,
+# which crashes PHP (issue #3). If the patch does not apply, check if swoole has fixed it, then remove it.
 # ext-parallel stays installed for scripts that run without swoole. Use swoole's own concurrency
 # (task workers / Octane::concurrently, Swoole\Thread, coroutines) in swoole apps.
+COPY patches/ /usr/src/patches/
 RUN docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp --with-avif \
     && docker-php-ext-configure pgsql -with-pgsql=/usr/include/ \
     && docker-php-ext-install \
@@ -26,7 +29,16 @@ RUN docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp --with-a
     mbstring pcntl pgsql pdo_pgsql pdo_mysql zip \
     gd soap sockets \
     && pecl install -o -f imagick igbinary ds raphf mongodb uv parallel rdkafka \
-    && pecl install -o -f -D 'enable-swoole-thread="yes" enable-swoole-pgsql="yes"' swoole \
+    && cd /tmp \
+    && pecl download swoole \
+    && tar xzf swoole-*.tgz \
+    && rm swoole-*.tgz \
+    && cd swoole-* \
+    && patch -p1 < /usr/src/patches/swoole-putenv.patch \
+    && phpize \
+    && ./configure --enable-swoole-thread --enable-swoole-pgsql --enable-brotli \
+    && make -j$(nproc) \
+    && make install \
     && cd /tmp \
     && pecl download redis \
     && tar xzf redis-*.tgz \
