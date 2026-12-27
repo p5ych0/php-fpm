@@ -1,0 +1,46 @@
+swoole_putenv(): keep each string alive until environ no longer points to it.
+
+The thread build replaces putenv(). libc putenv() does not copy its argument, but swoole 6.3.3 frees or
+overwrites the previous string of a variable before it calls putenv() or unsetenv(). See p5ych0/php-fpm#3.
+Remove this patch when a swoole release has a fix (the build then fails here, because it does not apply).
+
+--- a/ext-src/swoole_runtime.cc
++++ b/ext-src/swoole_runtime.cc
+@@ -209,7 +209,9 @@
+ };
+ 
+ #if defined(HAVE_PUTENV) && defined(SW_THREAD)
+-static std::unordered_map<std::string, std::string> swoole_runtime_environ;
++// putenv() does not copy: `environ` keeps the pointer to the string. So each string has its own stable address
++// here, and it is freed only after `environ` no longer points to it.
++static std::unordered_map<std::string, std::unique_ptr<std::string>> swoole_runtime_environ;
+ #endif
+ 
+ static constexpr zend_function_entry swoole_runtime_methods[] = {
+@@ -2981,18 +2983,20 @@
+         key = std::string(setting, setting_len);
+     }
+ 
+-    tsrm_env_lock();
+-    swoole_runtime_environ[key] = std::string(setting, setting_len);
+-    auto iter = swoole_runtime_environ.find(key);
++    std::unique_ptr<std::string> env(new std::string(setting, setting_len));
+ 
++    tsrm_env_lock();
+ #ifdef HAVE_UNSETENV
+     if (!p) { /* no '=' means we want to unset it */
+-        unsetenv(iter->second.c_str());
++        unsetenv(key.c_str());
++        env.reset();
+     }
+-    if (!p || putenv((char *) iter->second.c_str()) == 0) { /* success */
++    if (!p || putenv(&(*env)[0]) == 0) { /* success */
+ #else
+-    if (putenv((char *) iter->second.c_str()) == 0) { /* success */
++    if (putenv(&(*env)[0]) == 0) { /* success */
+ #endif
++        // `environ` no longer points to the previous string of this key: the swap lets `env` free it
++        swoole_runtime_environ[key].swap(env);
+ 
+ #ifdef HAVE_TZSET
+         if (zend_binary_strcasecmp(key.c_str(), key.length(), ZEND_STRL("TZ")) == 0) {

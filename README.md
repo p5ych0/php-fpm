@@ -45,7 +45,7 @@ Contains the following extensions:
 * sockets
 * SPL
 * standard
-* swoole (built with `--enable-swoole-thread` for `Swoole\Thread` and `--enable-swoole-pgsql` for coroutine pdo_pgsql)
+* swoole (built with `--enable-swoole-thread` for `Swoole\Thread` and `--enable-swoole-pgsql` for coroutine pdo_pgsql, and patched with `patches/swoole-putenv.patch`)
 * tokenizer
 * uv
 * parallel (for scripts that run without Swoole; Swoole apps use Swoole's own concurrency)
